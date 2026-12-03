@@ -1,0 +1,673 @@
+# Manifest for the AMEL run-status dashboard.
+# This file describes everything the dashboard tracks. The mock generator and
+# the real collector both read it, so nothing about the run universe is
+# hardcoded in code. Edit this file to add scenarios, GCMs, sectors or people.
+
+account:
+  name: cil
+  # Cluster users always listed in Resources, even with no jobs yet.
+  always_show_users: [silacetiner, dtadeo]
+  # Shown in black instead of a palette color.
+  highlight_user: cadavidsanchez
+  # Job names that never count as projection tasks (aggregation, post
+  # processing, costs and the monitor itself), case does not matter.
+  job_names_exclude: ["*agg*", "*post*", "*cost*", "impacts-monitor", "amel-monitor"]
+  # RCC's billing formula, as RCC gave it:
+  #   SUs = hours x max(cores requested, RAM requested / RAM per core)
+  # Only the billed partitions count; the others are 0 SUs. For caslake,
+  # 3.75 GB per core matches RCC's bills exactly (1 core and 15G billed 4 SUs
+  # per hour, 1 core and 45G billed 12).
+  rcc_billing:
+    billed_partitions: [caslake]
+    ram_per_core_gb:
+      caslake: 3.75
+  # Jobs that ended badly (timeout, out of memory, failed, cancelled) are
+  # listed under SLURM jobs for this many days.
+  ended_badly_days: 3
+
+# Scenarios covered by the runs, as in the original specifications: SSP2,
+# SSP3 and SSP4, each with rcp45 and rcp85 and both IAMs (12 scenarios).
+# valid_pairs lists the RCPs run for each SSP.
+scenarios:
+  ssps: [SSP2, SSP3, SSP4]
+  rcps: [rcp45, rcp85]
+  valid_pairs:
+    SSP2: [rcp45, rcp85]
+    SSP3: [rcp45, rcp85]
+    SSP4: [rcp45, rcp85]
+  iams: [low, high]
+
+# GCM lists per RCP, taken from the legacy mortality trees
+# (/project/cil/gcp/outputs/mortality_new-socioeconomics and the glocal median
+# runs). rcp85 has one extra surrogate (surrogate_GFDL-ESM2G_06).
+gcms:
+  rcp45:
+    - ACCESS1-0
+    - bcc-csm1-1
+    - BNU-ESM
+    - CanESM2
+    - CCSM4
+    - CESM1-BGC
+    - CNRM-CM5
+    - CSIRO-Mk3-6-0
+    - GFDL-CM3
+    - GFDL-ESM2G
+    - GFDL-ESM2M
+    - inmcm4
+    - IPSL-CM5A-LR
+    - IPSL-CM5A-MR
+    - MIROC-ESM
+    - MIROC-ESM-CHEM
+    - MIROC5
+    - MPI-ESM-LR
+    - MPI-ESM-MR
+    - MRI-CGCM3
+    - NorESM1-M
+    - surrogate_CanESM2_89
+    - surrogate_CanESM2_94
+    - surrogate_CanESM2_99
+    - surrogate_GFDL-CM3_89
+    - surrogate_GFDL-CM3_94
+    - surrogate_GFDL-CM3_99
+    - surrogate_GFDL-ESM2G_01
+    - surrogate_GFDL-ESM2G_11
+    - surrogate_MRI-CGCM3_01
+    - surrogate_MRI-CGCM3_06
+    - surrogate_MRI-CGCM3_11
+  rcp85:
+    - ACCESS1-0
+    - bcc-csm1-1
+    - BNU-ESM
+    - CanESM2
+    - CCSM4
+    - CESM1-BGC
+    - CNRM-CM5
+    - CSIRO-Mk3-6-0
+    - GFDL-CM3
+    - GFDL-ESM2G
+    - GFDL-ESM2M
+    - inmcm4
+    - IPSL-CM5A-LR
+    - IPSL-CM5A-MR
+    - MIROC-ESM
+    - MIROC-ESM-CHEM
+    - MIROC5
+    - MPI-ESM-LR
+    - MPI-ESM-MR
+    - MRI-CGCM3
+    - NorESM1-M
+    - surrogate_CanESM2_89
+    - surrogate_CanESM2_94
+    - surrogate_CanESM2_99
+    - surrogate_GFDL-CM3_89
+    - surrogate_GFDL-CM3_94
+    - surrogate_GFDL-CM3_99
+    - surrogate_GFDL-ESM2G_01
+    - surrogate_GFDL-ESM2G_06
+    - surrogate_GFDL-ESM2G_11
+    - surrogate_MRI-CGCM3_01
+    - surrogate_MRI-CGCM3_06
+    - surrogate_MRI-CGCM3_11
+
+# How each run type fills the scenario space.
+# cells: all        -> every valid SSP-RCP pair crossed with both IAMs
+# gcms: [CCSM4]     -> pinned to one GCM (what the single configs do)
+# gcms: per_rcp     -> the full GCM list above for each RCP
+# subdir is a folder the engine adds itself after the config's outputdir.
+# Median mode writes <outputdir>/median/<rcp>/<GCM>/<iam>/<SSP>/, so its
+# leaves sit one level deeper than the run type folder.
+# enabled: false leaves a run type out of the dashboard entirely (no tab,
+# and not in any count, percent, card or SU estimate). Set it back to true,
+# or remove the line, to show it again.
+# one_unit_per_task: each Slurm task does one unit, so the time per unit
+# comes straight from sacct (elapsed x billing of the finished tasks).
+run_types:
+  quick_test:
+    enabled: false
+    one_unit_per_task: true
+    cells:
+      ssps: [SSP3]
+      rcps: [rcp45]
+      iams: [low]
+    gcms: [CCSM4]
+    batches: null
+    subdir: null
+  single:
+    cells: all
+    gcms: [CCSM4]
+    batches: null
+    subdir: null
+    one_unit_per_task: true
+  median:
+    cells: all
+    gcms: per_rcp
+    batches: null
+    subdir: median
+  montecarlo:
+    cells: all
+    gcms: per_rcp
+    batches: 15          # batch0 .. batch14, as in the legacy mortality runs
+    subdir: null         # check against the first montecarlo outputs
+  # The delta method median: the median's point estimate with deltamethod on,
+  # so its files hold variances and gradients instead of impacts. Same
+  # scenarios as the median. Shown in the tree under its parent run type,
+  # with its own grid; never the main run, so it never counts toward the
+  # camel or the sector percent. Median mode adds its own median/ folder.
+  deltamethod:
+    label: delta method
+    parent: median
+    cells: all
+    gcms: per_rcp
+    batches: null
+    subdir: median
+
+# Sectors. layout is the folder path from output_root down to the rcp
+# folders, built from {run_type}, {model} and {subdir} (empty parts are
+# dropped); the default is "{run_type}/{model}/{subdir}". Batch folders
+# come right after it.
+# job_names: Slurm job name patterns of the projection tasks of each run
+# type, used to take the time per unit from sacct. * matches anything and
+# case does not matter, so "*energy*med*" matches cil2-energy-med and
+# energy-median. Each pattern comes in both word orders so names from
+# people's own scripts still match. A task that matches several run types
+# goes to the most specific one: montecarlo, then median, then quick_test,
+# then single. Names matching job_names_exclude (below) never count.
+# Only tasks that started since the run's start count: run_started when set
+# (local cluster time), or else the run's first projection file less the
+# job time limit.
+# models are the sub-models that each get their own full grid
+# (crops for agriculture, fuels for energy; "main" means no sub-model).
+# stages are the pipeline steps a unit needs before it counts as done.
+# derived_models are created by the post stage, not run on their own.
+# Extracted outputs are read from <output_root>/extracted, with every
+# subfolder at any depth (so any model folder in it counts), for every
+# sector. extraction_paths (optional) replaces that folder with others.
+# Extraction is done by hand and differs by sector, so the rule is simple:
+# complete (100%) when the folder holds a file that is not empty, else 0%.
+# The SSP, RCP, IAM (low or high), run type (median or montecarlo) and
+# sub-model in each file's path place it in a scenario; a part that is not
+# named applies to all. Files in a scenario folder (rcp85/high/SSP3/,
+# median/) count as scenario files; the others are counted by the folder
+# they are in (kernel_density, covariates).
+# Paths are on the cluster filesystem (/project/cil = /Volumes/cil).
+# The grid is built from these folders only.
+sectors:
+  mortality:
+    label: Mortality
+    models: [main]
+    stages: [generate, aggregate]
+    run_types: [quick_test, single, median, montecarlo]
+    # Reference for the SU estimate when no unit has finished yet. 20.5 h per
+    # unit from earlier production runs; the cil2 single runs logged 23.1 h
+    # (median of 8 tasks). Job limit from the cil2 generate sbatch (caslake, 45G).
+    reference:
+      hours_per_unit: 20.5
+      hours_per_unit_max: 23.7   # longest of the 8 cil2 single tasks
+      billing: 1
+      time_limit_hours: 36
+      # What the tasks ask for, from the jobs in use; used for the SUs only
+      # when the run's jobs cannot be matched in sacct. Mortality montecarlo.
+      request: {partition: caslake, cpus: 1, mem_gb: 45}
+    output_root: /project/cil/gcp/outputs_newsocioeconomics/mortality
+    job_names:
+      single: [cil2wpp-mort-gen, "*mort*single*", "*single*mort*", "*mort*gen*"]
+      median: ["*mort*med*", "*med*mort*"]
+      montecarlo: [mort-mc-*, "*mort*mc*", "*mc*mort*", "*mort*monte*", "*monte*mort*"]
+
+  agriculture:
+    label: Agriculture
+    # wheat_combined is built from spring and winter wheat by the post stage;
+    # only it is aggregated, so spring and winter have no aggregated files.
+    models: [cassava, corn, rice, sorghum, soy, wheat_spring, wheat_winter, wheat_combined]
+    stages: [generate, aggregate, costs, post]
+    run_types: [quick_test, single, median, montecarlo]
+    # No reference time yet for the new runs, so the SU estimate shows
+    # "not known yet". (The cil2 test runs logged 2.1 h per unit, longest
+    # 6.2 h.) Job limit from the cil2 generate sbatch (caslake, 50G).
+    reference:
+      hours_per_unit: null
+      billing: 1
+      time_limit_hours: 12
+      request: {partition: amd, cpus: 1, mem_gb: 28}   # hpc-jobs/agriculture single
+    output_root: /project/cil/gcp/outputs_newsocioeconomics/agriculture
+    # Agriculture keeps each crop first, then the run type, as energy does:
+    # agriculture/corn/single/rcp45/... wheat_combined (built by the post
+    # stage) and the winsorized twin folders follow the same rule:
+    # agriculture/wheat_combined/single/... and
+    # agriculture/corn-1pct_winsorization/single/... The global variants the
+    # singles also write are listed as other files, not counted.
+    layout: "{model}/{run_type}"
+    job_names:
+      single: [cil2wpp-ag-gen, "*agri*single*", "*single*agri*", "*-ag-*single*", "*ag-gen*"]
+      median: ["*agri*med*", "*med*agri*", "*-ag-*med*", "ag-med*"]
+      montecarlo: ["*agri*mc*", "*mc*agri*", "*-ag-*mc*", "ag-mc*", "*agri*monte*"]
+
+  energy:
+    label: Energy
+    models: [electricity, other_energy]
+    stages: [generate, aggregate]
+    run_types: [quick_test, single, median, deltamethod]
+    disabled_run_types: [montecarlo]   # shown as a greyed-out tab, not tracked
+    # Reference: about 6.5 h per unit on 1 CPU from earlier production runs;
+    # the cil2 single runs logged 3.5 h (median of 16 tasks). Job limits from
+    # hpc-jobs/energy/jobs (partition cil, 50G).
+    reference:
+      hours_per_unit: 6.5
+      billing: 1
+      time_limit_hours: {quick_test: 12, single: 12, median: 36, deltamethod: 36}
+      # Delta method: about 9.5 h per unit, from the delta method pilot (one
+      # GCM, both IAMs, full adaptation and histclim in 18:45).
+      by_run_type:
+        deltamethod: {hours_per_unit: 9.5, hours_per_unit_max: 9.5}
+      request:
+        partition: amd           # hpc-jobs/energy single
+        cpus: 1
+        mem_gb: 15
+        by_run_type:
+          median: {partition: caslake}   # the median that ran on caslake, also 15G
+          deltamethod: {partition: amd, mem_gb: 20}   # hpc-jobs/energy/jobs/deltamethod.sbatch
+    output_root: /project/cil/gcp/outputs_newsocioeconomics/energy
+    # Energy keeps each fuel first, then the run type, with no extra median
+    # folder: energy/electricity/median/rcp45/...
+    layout: "{model}/{run_type}"
+    # The delta method has the median/ folder the projection system adds:
+    # energy/electricity/delta_method/median/rcp45/... (the folder has an
+    # underscore; the run type keeps its name).
+    layout_by_run_type:
+      deltamethod: "{model}/delta_method/{subdir}"
+    # Its own expected files (from files: energy_deltamethod below).
+    files_by_run_type:
+      deltamethod: energy_deltamethod
+    # The scenario in the aggregation file names that counts for progress.
+    # Aggregation files under other scenarios in the same folders (such as
+    # MERGEETL60_rcp45) are found on their own and can be picked on the page.
+    aggregation_scenario: price014
+    job_names:
+      quick_test: [energy-quick-test, cil2wpp-energy-smoke, "*energy*quick*", "*energy*smoke*", "*energy*test*"]
+      single: [energy-single, cil2wpp-energy-gen, "*energy*single*", "*single*energy*", "*energy*gen*"]
+      median: [cil2-energy-med, "*energy*med*", "*med*energy*"]
+      # Projection tasks only: energy-deltamethod-agg is the aggregation.
+      deltamethod: [energy-deltamethod]
+    run_started:
+      median: "2026-10-15T16:30:00"
+
+  labor:
+    label: Labor
+    models: [main]
+    stages: [generate, aggregate]
+    run_types: [quick_test, single, median, montecarlo]
+    # Reference: cil2 single runs logged 1.4 h per unit (median of 8 tasks).
+    # Job limit from the earlier labor sbatch: account cil, partition caslake,
+    # 1 task, 64G, 36 h, array 0-47.
+    reference:
+      hours_per_unit: 1.4
+      hours_per_unit_max: 1.42   # longest of the 8 cil2 single tasks
+      billing: 1
+      time_limit_hours: 36
+      request: {partition: amd, cpus: 1, mem_gb: 60}   # hpc-jobs/labor single
+    output_root: /project/cil/gcp/outputs_newsocioeconomics/labor
+    job_names:
+      single: [cil2wpp-labor-gen, "*labo*single*", "*single*labo*", "*labo*gen*"]
+      median: ["*labo*med*", "*med*labo*"]
+      montecarlo: ["*labo*mc*", "*mc*labo*", "*labo*monte*", "*monte*labo*"]
+
+# Expected output files per unit of work, taken from the official
+# production outputs under /project/cil/gcp/outputs (not the cil2 test runs).
+# Four groups, as in the old mortality monitor: projection files (written by
+# generate), and the aggregation files split by type: costs, levels and
+# aggregated. A file counts only if it exists and is not empty.
+# Names starting with winsorized/ live in the sub-model's
+# -1pct_winsorization twin folder (agriculture post stage), found with the
+# sector's layout: <crop>-1pct_winsorization/<run type>/...
+files:
+  # mortality/impacts-darwin: 16 projection, 44 aggregation (12 costs, 16
+  # levels, 16 aggregated). Per age group the costs come as -costs,
+  # -costs-levels and -costs-aggregated, as in a finished unit of
+  # mortality_new-socioeconomics/impacts-darwin-newlevels/montecarlo.
+  # polymins .csv not counted.
+  mortality:
+    main:
+      projection:
+        - "Agespec_interaction_response-combined.nc4"
+        - "Agespec_interaction_response-combined-histclim.nc4"
+        - "Agespec_interaction_response-combined-incadapt.nc4"
+        - "Agespec_interaction_response-combined-noadapt.nc4"
+        - "Agespec_interaction_response-older.nc4"
+        - "Agespec_interaction_response-older-histclim.nc4"
+        - "Agespec_interaction_response-older-incadapt.nc4"
+        - "Agespec_interaction_response-older-noadapt.nc4"
+        - "Agespec_interaction_response-oldest.nc4"
+        - "Agespec_interaction_response-oldest-histclim.nc4"
+        - "Agespec_interaction_response-oldest-incadapt.nc4"
+        - "Agespec_interaction_response-oldest-noadapt.nc4"
+        - "Agespec_interaction_response-young.nc4"
+        - "Agespec_interaction_response-young-histclim.nc4"
+        - "Agespec_interaction_response-young-incadapt.nc4"
+        - "Agespec_interaction_response-young-noadapt.nc4"
+      costs:
+        - "Agespec_interaction_response-combined-costs.nc4"
+        - "Agespec_interaction_response-older-costs.nc4"
+        - "Agespec_interaction_response-oldest-costs.nc4"
+        - "Agespec_interaction_response-young-costs.nc4"
+        - "Agespec_interaction_response-combined-costs-levels.nc4"
+        - "Agespec_interaction_response-older-costs-levels.nc4"
+        - "Agespec_interaction_response-oldest-costs-levels.nc4"
+        - "Agespec_interaction_response-young-costs-levels.nc4"
+        - "Agespec_interaction_response-combined-costs-aggregated.nc4"
+        - "Agespec_interaction_response-older-costs-aggregated.nc4"
+        - "Agespec_interaction_response-oldest-costs-aggregated.nc4"
+        - "Agespec_interaction_response-young-costs-aggregated.nc4"
+      levels:
+        - "Agespec_interaction_response-combined-levels.nc4"
+        - "Agespec_interaction_response-combined-histclim-levels.nc4"
+        - "Agespec_interaction_response-combined-incadapt-levels.nc4"
+        - "Agespec_interaction_response-combined-noadapt-levels.nc4"
+        - "Agespec_interaction_response-older-levels.nc4"
+        - "Agespec_interaction_response-older-histclim-levels.nc4"
+        - "Agespec_interaction_response-older-incadapt-levels.nc4"
+        - "Agespec_interaction_response-older-noadapt-levels.nc4"
+        - "Agespec_interaction_response-oldest-levels.nc4"
+        - "Agespec_interaction_response-oldest-histclim-levels.nc4"
+        - "Agespec_interaction_response-oldest-incadapt-levels.nc4"
+        - "Agespec_interaction_response-oldest-noadapt-levels.nc4"
+        - "Agespec_interaction_response-young-levels.nc4"
+        - "Agespec_interaction_response-young-histclim-levels.nc4"
+        - "Agespec_interaction_response-young-incadapt-levels.nc4"
+        - "Agespec_interaction_response-young-noadapt-levels.nc4"
+      aggregated:
+        - "Agespec_interaction_response-combined-aggregated.nc4"
+        - "Agespec_interaction_response-combined-histclim-aggregated.nc4"
+        - "Agespec_interaction_response-combined-incadapt-aggregated.nc4"
+        - "Agespec_interaction_response-combined-noadapt-aggregated.nc4"
+        - "Agespec_interaction_response-older-aggregated.nc4"
+        - "Agespec_interaction_response-older-histclim-aggregated.nc4"
+        - "Agespec_interaction_response-older-incadapt-aggregated.nc4"
+        - "Agespec_interaction_response-older-noadapt-aggregated.nc4"
+        - "Agespec_interaction_response-oldest-aggregated.nc4"
+        - "Agespec_interaction_response-oldest-histclim-aggregated.nc4"
+        - "Agespec_interaction_response-oldest-incadapt-aggregated.nc4"
+        - "Agespec_interaction_response-oldest-noadapt-aggregated.nc4"
+        - "Agespec_interaction_response-young-aggregated.nc4"
+        - "Agespec_interaction_response-young-histclim-aggregated.nc4"
+        - "Agespec_interaction_response-young-incadapt-aggregated.nc4"
+        - "Agespec_interaction_response-young-noadapt-aggregated.nc4"
+  # agriculture/impacts-mealy/montecarlo/<crop>-2025 and <crop>-2025_1pct_winsorization:
+  # 4 projection, 12 aggregation (4 costs, 8 aggregated); spring and winter wheat
+  # only 2 costs and no aggregated (they are combined into wheat_combined).
+  agriculture:
+    cassava:
+      projection:
+        - "cassava-110221.nc4"
+        - "cassava-110221-histclim.nc4"
+        - "cassava-110221-incadapt.nc4"
+        - "cassava-110221-noadapt.nc4"
+      costs:
+        - "adaptation_costs.nc4"
+        - "adaptation_costs-aggregated.nc4"
+        - "winsorized/cassava-110221-fulladaptcosts.nc4"
+        - "winsorized/cassava-110221-fulladaptcosts-aggregated.nc4"
+      levels: []
+      aggregated:
+        - "cassava-110221-aggregated.nc4"
+        - "cassava-110221-histclim-aggregated.nc4"
+        - "cassava-110221-incadapt-aggregated.nc4"
+        - "cassava-110221-noadapt-aggregated.nc4"
+        - "winsorized/cassava-110221-aggregated.nc4"
+        - "winsorized/cassava-110221-histclim-aggregated.nc4"
+        - "winsorized/cassava-110221-incadapt-aggregated.nc4"
+        - "winsorized/cassava-110221-noadapt-aggregated.nc4"
+    corn:
+      projection:
+        - "corn-160221.nc4"
+        - "corn-160221-histclim.nc4"
+        - "corn-160221-incadapt.nc4"
+        - "corn-160221-noadapt.nc4"
+      costs:
+        - "adaptation_costs.nc4"
+        - "adaptation_costs-aggregated.nc4"
+        - "winsorized/corn-160221-fulladaptcosts.nc4"
+        - "winsorized/corn-160221-fulladaptcosts-aggregated.nc4"
+      levels: []
+      aggregated:
+        - "corn-160221-aggregated.nc4"
+        - "corn-160221-histclim-aggregated.nc4"
+        - "corn-160221-incadapt-aggregated.nc4"
+        - "corn-160221-noadapt-aggregated.nc4"
+        - "winsorized/corn-160221-aggregated.nc4"
+        - "winsorized/corn-160221-histclim-aggregated.nc4"
+        - "winsorized/corn-160221-incadapt-aggregated.nc4"
+        - "winsorized/corn-160221-noadapt-aggregated.nc4"
+    rice:
+      projection:
+        - "rice-160221.nc4"
+        - "rice-160221-histclim.nc4"
+        - "rice-160221-incadapt.nc4"
+        - "rice-160221-noadapt.nc4"
+      costs:
+        - "adaptation_costs.nc4"
+        - "adaptation_costs-aggregated.nc4"
+        - "winsorized/rice-160221-fulladaptcosts.nc4"
+        - "winsorized/rice-160221-fulladaptcosts-aggregated.nc4"
+      levels: []
+      aggregated:
+        - "rice-160221-aggregated.nc4"
+        - "rice-160221-histclim-aggregated.nc4"
+        - "rice-160221-incadapt-aggregated.nc4"
+        - "rice-160221-noadapt-aggregated.nc4"
+        - "winsorized/rice-160221-aggregated.nc4"
+        - "winsorized/rice-160221-histclim-aggregated.nc4"
+        - "winsorized/rice-160221-incadapt-aggregated.nc4"
+        - "winsorized/rice-160221-noadapt-aggregated.nc4"
+    sorghum:
+      projection:
+        - "sorghum-160221.nc4"
+        - "sorghum-160221-histclim.nc4"
+        - "sorghum-160221-incadapt.nc4"
+        - "sorghum-160221-noadapt.nc4"
+      costs:
+        - "adaptation_costs.nc4"
+        - "adaptation_costs-aggregated.nc4"
+        - "winsorized/sorghum-160221-fulladaptcosts.nc4"
+        - "winsorized/sorghum-160221-fulladaptcosts-aggregated.nc4"
+      levels: []
+      aggregated:
+        - "sorghum-160221-aggregated.nc4"
+        - "sorghum-160221-histclim-aggregated.nc4"
+        - "sorghum-160221-incadapt-aggregated.nc4"
+        - "sorghum-160221-noadapt-aggregated.nc4"
+        - "winsorized/sorghum-160221-aggregated.nc4"
+        - "winsorized/sorghum-160221-histclim-aggregated.nc4"
+        - "winsorized/sorghum-160221-incadapt-aggregated.nc4"
+        - "winsorized/sorghum-160221-noadapt-aggregated.nc4"
+    soy:
+      projection:
+        - "soy-160221.nc4"
+        - "soy-160221-histclim.nc4"
+        - "soy-160221-incadapt.nc4"
+        - "soy-160221-noadapt.nc4"
+      costs:
+        - "adaptation_costs.nc4"
+        - "adaptation_costs-aggregated.nc4"
+        - "winsorized/soy-160221-fulladaptcosts.nc4"
+        - "winsorized/soy-160221-fulladaptcosts-aggregated.nc4"
+      levels: []
+      aggregated:
+        - "soy-160221-aggregated.nc4"
+        - "soy-160221-histclim-aggregated.nc4"
+        - "soy-160221-incadapt-aggregated.nc4"
+        - "soy-160221-noadapt-aggregated.nc4"
+        - "winsorized/soy-160221-aggregated.nc4"
+        - "winsorized/soy-160221-histclim-aggregated.nc4"
+        - "winsorized/soy-160221-incadapt-aggregated.nc4"
+        - "winsorized/soy-160221-noadapt-aggregated.nc4"
+    wheat_spring:
+      projection:
+        - "wheat_spring-280823.nc4"
+        - "wheat_spring-280823-histclim.nc4"
+        - "wheat_spring-280823-incadapt.nc4"
+        - "wheat_spring-280823-noadapt.nc4"
+      costs:
+        - "adaptation_costs.nc4"
+        - "winsorized/wheat_spring-280823-fulladaptcosts.nc4"
+      levels: []
+      aggregated: []
+    wheat_winter:
+      projection:
+        - "wheat_winter-280823.nc4"
+        - "wheat_winter-280823-histclim.nc4"
+        - "wheat_winter-280823-incadapt.nc4"
+        - "wheat_winter-280823-noadapt.nc4"
+      costs:
+        - "adaptation_costs.nc4"
+        - "winsorized/wheat_winter-280823-fulladaptcosts.nc4"
+      levels: []
+      aggregated: []
+    wheat_combined:
+      projection:
+        - "wheat_combined-280823.nc4"
+        - "wheat_combined-280823-histclim.nc4"
+        - "wheat_combined-280823-incadapt.nc4"
+        - "wheat_combined-280823-noadapt.nc4"
+      costs:
+        - "adaptation_costs.nc4"
+        - "adaptation_costs-aggregated.nc4"
+        - "winsorized/wheat_combined-280823-fulladaptcosts.nc4"
+        - "winsorized/wheat_combined-280823-fulladaptcosts-aggregated.nc4"
+      levels: []
+      aggregated:
+        - "wheat_combined-280823-aggregated.nc4"
+        - "wheat_combined-280823-histclim-aggregated.nc4"
+        - "wheat_combined-280823-incadapt-aggregated.nc4"
+        - "wheat_combined-280823-noadapt-aggregated.nc4"
+        - "winsorized/wheat_combined-280823-aggregated.nc4"
+        - "winsorized/wheat_combined-280823-histclim-aggregated.nc4"
+        - "winsorized/wheat_combined-280823-incadapt-aggregated.nc4"
+        - "winsorized/wheat_combined-280823-noadapt-aggregated.nc4"
+  # energy_pixel_interaction/impacts-blueghost/median: 6 projection (the
+  # four variants, plus global and global-histclim, which the singles and
+  # medians write with do_farmers 'always'), 8 aggregation at the price014
+  # price scenario: levels and aggregated for the main variant, histclim,
+  # global and global-histclim. Each aggregation file has its projection
+  # file in the list, so a missing global file shows on the projection.
+  energy:
+    electricity:
+      projection:
+        - "FD_FGLS_inter_OTHERIND_electricity_TINV_clim.nc4"
+        - "FD_FGLS_inter_OTHERIND_electricity_TINV_clim-histclim.nc4"
+        - "FD_FGLS_inter_OTHERIND_electricity_TINV_clim-incadapt.nc4"
+        - "FD_FGLS_inter_OTHERIND_electricity_TINV_clim-noadapt.nc4"
+        - "FD_FGLS_inter_OTHERIND_electricity_TINV_clim-global.nc4"
+        - "FD_FGLS_inter_OTHERIND_electricity_TINV_clim-global-histclim.nc4"
+      costs: []
+      levels:
+        - "FD_FGLS_inter_OTHERIND_electricity_TINV_clim-price014-levels.nc4"
+        - "FD_FGLS_inter_OTHERIND_electricity_TINV_clim-histclim-price014-levels.nc4"
+        - "FD_FGLS_inter_OTHERIND_electricity_TINV_clim-global-price014-levels.nc4"
+        - "FD_FGLS_inter_OTHERIND_electricity_TINV_clim-global-histclim-price014-levels.nc4"
+      aggregated:
+        - "FD_FGLS_inter_OTHERIND_electricity_TINV_clim-price014-aggregated.nc4"
+        - "FD_FGLS_inter_OTHERIND_electricity_TINV_clim-histclim-price014-aggregated.nc4"
+        - "FD_FGLS_inter_OTHERIND_electricity_TINV_clim-global-price014-aggregated.nc4"
+        - "FD_FGLS_inter_OTHERIND_electricity_TINV_clim-global-histclim-price014-aggregated.nc4"
+    other_energy:
+      projection:
+        - "FD_FGLS_inter_OTHERIND_other_energy_TINV_clim.nc4"
+        - "FD_FGLS_inter_OTHERIND_other_energy_TINV_clim-histclim.nc4"
+        - "FD_FGLS_inter_OTHERIND_other_energy_TINV_clim-incadapt.nc4"
+        - "FD_FGLS_inter_OTHERIND_other_energy_TINV_clim-noadapt.nc4"
+        - "FD_FGLS_inter_OTHERIND_other_energy_TINV_clim-global.nc4"
+        - "FD_FGLS_inter_OTHERIND_other_energy_TINV_clim-global-histclim.nc4"
+      costs: []
+      levels:
+        - "FD_FGLS_inter_OTHERIND_other_energy_TINV_clim-price014-levels.nc4"
+        - "FD_FGLS_inter_OTHERIND_other_energy_TINV_clim-histclim-price014-levels.nc4"
+        - "FD_FGLS_inter_OTHERIND_other_energy_TINV_clim-global-price014-levels.nc4"
+        - "FD_FGLS_inter_OTHERIND_other_energy_TINV_clim-global-histclim-price014-levels.nc4"
+      aggregated:
+        - "FD_FGLS_inter_OTHERIND_other_energy_TINV_clim-price014-aggregated.nc4"
+        - "FD_FGLS_inter_OTHERIND_other_energy_TINV_clim-histclim-price014-aggregated.nc4"
+        - "FD_FGLS_inter_OTHERIND_other_energy_TINV_clim-global-price014-aggregated.nc4"
+        - "FD_FGLS_inter_OTHERIND_other_energy_TINV_clim-global-histclim-price014-aggregated.nc4"
+  # Energy delta method median (do_farmers: false): the main file and its
+  # histclim version, named as in the normal median, and their price014
+  # levels and aggregated files.
+  energy_deltamethod:
+    electricity:
+      projection:
+        - "FD_FGLS_inter_OTHERIND_electricity_TINV_clim.nc4"
+        - "FD_FGLS_inter_OTHERIND_electricity_TINV_clim-histclim.nc4"
+      costs: []
+      levels:
+        - "FD_FGLS_inter_OTHERIND_electricity_TINV_clim-price014-levels.nc4"
+        - "FD_FGLS_inter_OTHERIND_electricity_TINV_clim-histclim-price014-levels.nc4"
+      aggregated:
+        - "FD_FGLS_inter_OTHERIND_electricity_TINV_clim-price014-aggregated.nc4"
+        - "FD_FGLS_inter_OTHERIND_electricity_TINV_clim-histclim-price014-aggregated.nc4"
+    other_energy:
+      projection:
+        - "FD_FGLS_inter_OTHERIND_other_energy_TINV_clim.nc4"
+        - "FD_FGLS_inter_OTHERIND_other_energy_TINV_clim-histclim.nc4"
+      costs: []
+      levels:
+        - "FD_FGLS_inter_OTHERIND_other_energy_TINV_clim-price014-levels.nc4"
+        - "FD_FGLS_inter_OTHERIND_other_energy_TINV_clim-histclim-price014-levels.nc4"
+      aggregated:
+        - "FD_FGLS_inter_OTHERIND_other_energy_TINV_clim-price014-aggregated.nc4"
+        - "FD_FGLS_inter_OTHERIND_other_energy_TINV_clim-histclim-price014-aggregated.nc4"
+  # labor/impacts-woodwork/montecarlo/uninteracted_main_model_agnonag_27_28_41:
+  # 4 projection, 41 aggregation (20 levels, 21 aggregated; gdp, gdppc, pop
+  # and wage weights, as in the montecarlo aggregation configs).
+  # The histclim-noadapt file is not made by the projection: a separate step
+  # after it (make_noadapt_histclim.py) builds it, so it counts with the
+  # aggregation stage, listed first under aggregated.
+  labor:
+    main:
+      projection:
+        - "uninteracted_main_model_agnonag_27_28_41.nc4"
+        - "uninteracted_main_model_agnonag_27_28_41-histclim.nc4"
+        - "uninteracted_main_model_agnonag_27_28_41-incadapt.nc4"
+        - "uninteracted_main_model_agnonag_27_28_41-noadapt.nc4"
+      costs: []
+      levels:
+        - "uninteracted_main_model_agnonag_27_28_41-gdp-levels.nc4"
+        - "uninteracted_main_model_agnonag_27_28_41-gdppc-levels.nc4"
+        - "uninteracted_main_model_agnonag_27_28_41-pop-levels.nc4"
+        - "uninteracted_main_model_agnonag_27_28_41-wage-levels.nc4"
+        - "uninteracted_main_model_agnonag_27_28_41-histclim-gdp-levels.nc4"
+        - "uninteracted_main_model_agnonag_27_28_41-histclim-gdppc-levels.nc4"
+        - "uninteracted_main_model_agnonag_27_28_41-histclim-pop-levels.nc4"
+        - "uninteracted_main_model_agnonag_27_28_41-histclim-wage-levels.nc4"
+        - "uninteracted_main_model_agnonag_27_28_41-incadapt-gdp-levels.nc4"
+        - "uninteracted_main_model_agnonag_27_28_41-incadapt-gdppc-levels.nc4"
+        - "uninteracted_main_model_agnonag_27_28_41-incadapt-pop-levels.nc4"
+        - "uninteracted_main_model_agnonag_27_28_41-incadapt-wage-levels.nc4"
+        - "uninteracted_main_model_agnonag_27_28_41-noadapt-gdp-levels.nc4"
+        - "uninteracted_main_model_agnonag_27_28_41-noadapt-gdppc-levels.nc4"
+        - "uninteracted_main_model_agnonag_27_28_41-noadapt-pop-levels.nc4"
+        - "uninteracted_main_model_agnonag_27_28_41-noadapt-wage-levels.nc4"
+        - "uninteracted_main_model_agnonag_27_28_41-histclim-noadapt-gdp-levels.nc4"
+        - "uninteracted_main_model_agnonag_27_28_41-histclim-noadapt-gdppc-levels.nc4"
+        - "uninteracted_main_model_agnonag_27_28_41-histclim-noadapt-pop-levels.nc4"
+        - "uninteracted_main_model_agnonag_27_28_41-histclim-noadapt-wage-levels.nc4"
+      aggregated:
+        - "uninteracted_main_model_agnonag_27_28_41-histclim-noadapt.nc4"
+        - "uninteracted_main_model_agnonag_27_28_41-gdp-aggregated.nc4"
+        - "uninteracted_main_model_agnonag_27_28_41-gdppc-aggregated.nc4"
+        - "uninteracted_main_model_agnonag_27_28_41-pop-aggregated.nc4"
+        - "uninteracted_main_model_agnonag_27_28_41-wage-aggregated.nc4"
+        - "uninteracted_main_model_agnonag_27_28_41-histclim-gdp-aggregated.nc4"
+        - "uninteracted_main_model_agnonag_27_28_41-histclim-gdppc-aggregated.nc4"
+        - "uninteracted_main_model_agnonag_27_28_41-histclim-pop-aggregated.nc4"
+        - "uninteracted_main_model_agnonag_27_28_41-histclim-wage-aggregated.nc4"
+        - "uninteracted_main_model_agnonag_27_28_41-incadapt-gdp-aggregated.nc4"
+        - "uninteracted_main_model_agnonag_27_28_41-incadapt-gdppc-aggregated.nc4"
+        - "uninteracted_main_model_agnonag_27_28_41-incadapt-pop-aggregated.nc4"
+        - "uninteracted_main_model_agnonag_27_28_41-incadapt-wage-aggregated.nc4"
+        - "uninteracted_main_model_agnonag_27_28_41-noadapt-gdp-aggregated.nc4"
+        - "uninteracted_main_model_agnonag_27_28_41-noadapt-gdppc-aggregated.nc4"
+        - "uninteracted_main_model_agnonag_27_28_41-noadapt-pop-aggregated.nc4"
+        - "uninteracted_main_model_agnonag_27_28_41-noadapt-wage-aggregated.nc4"
+        - "uninteracted_main_model_agnonag_27_28_41-histclim-noadapt-gdp-aggregated.nc4"
+        - "uninteracted_main_model_agnonag_27_28_41-histclim-noadapt-gdppc-aggregated.nc4"
+        - "uninteracted_main_model_agnonag_27_28_41-histclim-noadapt-pop-aggregated.nc4"
+        - "uninteracted_main_model_agnonag_27_28_41-histclim-noadapt-wage-aggregated.nc4"

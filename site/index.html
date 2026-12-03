@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>CIL | Projections - New Socioeconomics</title>
+<link rel="icon" id="favicon" type="image/svg+xml" href="camel/favicon.svg?v=0.6.0">
+<link rel="stylesheet" href="style.css?v=202611161900">
+<!-- The camel figure and three.js, pinned to exact versions. three.js loads
+     after the 2D camel is drawn, for the 3D camel. The tab icon's ?v= is
+     the version of its drawing; app.js gives it to both icons. -->
+<script type="importmap">
+{
+  "imports": {
+    "@c1587s/cil-designs/camel": "https://cdn.jsdelivr.net/npm/@c1587s/cil-designs@0.6.0/dist/camel/index.js",
+    "@c1587s/cil-designs/camel/3d": "https://cdn.jsdelivr.net/npm/@c1587s/cil-designs@0.6.0/dist/camel/3d.js",
+    "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+
+<header class="head">
+  <div class="camel-box">
+    <div class="camel-opts">
+      <div id="camel-peek" class="camel-peek" role="group" aria-label="Camel preview">
+        <button type="button" data-peek="done" aria-label="Hold to see the camel finished"></button>
+        <button type="button" data-peek="none" aria-label="Hold to see the camel with nothing done"></button>
+      </div>
+      <div id="camel-view" class="camel-view" role="group" aria-label="Camel view">
+        <button type="button" data-camel="2d" aria-pressed="true" title="2D view" aria-label="2D view"><svg viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="4.2" fill="none" stroke="currentColor" stroke-width="1.1"/></svg></button>
+        <button type="button" data-camel="3d" aria-pressed="false" title="3D view: drag to turn" aria-label="3D view"><svg viewBox="0 0 12 12" aria-hidden="true"><defs><radialGradient id="cv-sphere" cx="0.36" cy="0.32" r="0.78"><stop offset="0" stop-color="currentColor" stop-opacity="0.1"/><stop offset="1" stop-color="currentColor" stop-opacity="0.9"/></radialGradient></defs><circle cx="6" cy="6" r="4.6" fill="url(#cv-sphere)"/></svg></button>
+      </div>
+    </div>
+    <div class="camel-stage">
+      <div id="camel" class="camel" role="img" aria-label="Progress by sector"></div>
+      <button type="button" id="camel-move" class="camel-move" hidden title="Next move" aria-label="Next move"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 2.5 8 6 3 9.5Z" fill="currentColor"/><path d="M9.5 2.5v7" stroke="currentColor" stroke-width="1.2"/></svg></button>
+    </div>
+    <span id="camel-demo" class="camel-demo hidden" title="The camel shows the mock data, not real runs">demonstration data</span>
+    <div id="camel-legend" class="camel-legend" aria-label="What the camel's looks mean"></div>
+  </div>
+  <div class="head-text">
+    <h1>CIL | Projections - New Socioeconomics</h1>
+    <div class="subtitle" id="subtitle">Loading...</div>
+    <div id="camel-key" class="camel-key"></div>
+  </div>
+  <div class="head-right">
+    <img class="cil-logo" src="cil-logo.svg" alt="Climate Impact Lab">
+    <span id="mock-badge" class="badge hidden">mock data</span>
+    <button id="theme-toggle" class="icon-btn" title="Switch light and dark" aria-label="Switch light and dark">&#9681;</button>
+  </div>
+</header>
+
+<div id="stale-banner" class="stale hidden"></div>
+
+<section class="panel" id="resources-panel">
+  <button class="panel-header" data-panel="resources-panel">
+    <span class="left"><span class="panel-title">Resources</span></span>
+    <span class="panel-arrow">&gt;</span>
+  </button>
+  <div class="panel-body" id="resources-content"></div>
+</section>
+
+<section class="panel" id="jobs-panel">
+  <button class="panel-header" data-panel="jobs-panel">
+    <span class="left"><span class="panel-title">SLURM jobs</span>
+      <span class="panel-badge badge-run" id="badge-run">0 running</span>
+      <span class="panel-badge badge-pend" id="badge-pend">0 pending</span></span>
+    <span class="panel-arrow">&gt;</span>
+  </button>
+  <div class="panel-body" id="jobs-content"></div>
+</section>
+
+<div class="cards" id="cards"></div>
+
+<div class="pick-note" id="pick-note">Select a sector and a run type (single, median or montecarlo) to see progress.</div>
+<div class="tab-note">SUs to finish: units left &times; SUs per unit, from sacct when the run's tasks are known,
+  else file dates plus start up time, else the reference time.</div>
+
+<div class="top-bar">
+  <div class="ssp-col">
+    <div class="ssp-row">
+      <button class="info-btn" id="pa-info-btn" aria-expanded="false" aria-controls="pa-info" title="What P and A mean">i</button>
+      <div class="agg-scen" id="agg-scen" hidden></div>
+    </div>
+  </div>
+  <div class="legend" id="legend"></div>
+</div>
+<div class="su-info pa-info hidden" id="pa-info">
+  <p>P: projection files present, out of expected.</p>
+  <p>A: aggregation files present, out of expected.</p>
+</div>
+
+<div class="hl-tabs" id="hl-tabs"></div>
+<div class="info-bar" id="info-bar">Click or tap a cell to see its files</div>
+<div id="file-detail"></div>
+
+<div class="rotate-note" id="rotate-note" role="note">
+  <svg class="rotate-icon" viewBox="0 0 64 64" aria-hidden="true">
+    <path class="rotate-arrow" d="M47 12a24 24 0 0 1 8 20" />
+    <path class="rotate-arrow" d="M51.5 29.5l3.5 3.5 3.5-4" />
+    <g class="rotate-phone"><rect x="22" y="14" width="20" height="36" rx="3.5" /><line x1="29" y1="45" x2="35" y2="45" /></g>
+  </svg>
+  <div class="rotate-text">Turn your phone sideways to see the grid</div>
+  <div class="rotate-sub">The grid needs the full width of the screen.</div>
+</div>
+<div class="scen-graph" id="scen-graph" aria-label="SSP, RCP and IAM"></div>
+<div class="grid-empty hidden" id="grid-empty">Turn on an SSP with at least one RCP and IAM under it to see columns.</div>
+<div class="loader hidden" id="grid-loader" role="status" aria-label="Loading the grid">
+  <div class="ld-camel" aria-hidden="true"></div>
+</div>
+<div class="grid-wrap"><table class="grid-table" id="grid"></table></div>
+
+<div id="global-tip"></div>
+
+
+<script src="app.js?v=202611161900"></script>
+</body>
+</html>
